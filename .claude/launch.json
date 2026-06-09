@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mtg-scanner",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "cd /Users/spiritrealm/mtg-scanner && pip install -q flask anthropic gunicorn && ANTHROPIC_API_KEY=placeholder flask run --port 5050"],
+      "port": 5050
+    }
+  ]
+}

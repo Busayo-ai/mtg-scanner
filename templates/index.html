@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MTG Sealed Sheet Scanner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 2rem 1.5rem 1rem;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin-top: 0.4rem;
+      color: #888;
+      font-size: 0.95rem;
+    }
+
+    main {
+      flex: 1;
+      max-width: 560px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Upload area */
+    .upload-area {
+      border: 2px dashed #333;
+      border-radius: 12px;
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #181818;
+      position: relative;
+    }
+
+    .upload-area:hover, .upload-area.dragover {
+      border-color: #a855f7;
+      background: #1e1528;
+    }
+
+    .upload-area input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-icon { font-size: 2.5rem; margin-bottom: 0.75rem; }
+
+    .upload-area p {
+      color: #aaa;
+      font-size: 0.9rem;
+    }
+
+    .upload-area p strong { color: #e8e8e8; }
+
+    #preview-wrap { display: none; }
+
+    #preview {
+      width: 100%;
+      max-height: 260px;
+      object-fit: contain;
+      border-radius: 8px;
+      border: 1px solid #2a2a2a;
+      background: #111;
+    }
+
+    /* Column toggle */
+    .toggle-group {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .toggle-group label {
+      flex: 1;
+      text-align: center;
+      padding: 0.6rem;
+      border-radius: 8px;
+      border: 1px solid #2a2a2a;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #aaa;
+      background: #181818;
+      transition: all 0.15s;
+      user-select: none;
+    }
+
+    .toggle-group input[type="radio"] { display: none; }
+
+    .toggle-group input[type="radio"]:checked + label {
+      background: #a855f7;
+      border-color: #a855f7;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Scan button */
+    #scan-btn {
+      width: 100%;
+      padding: 0.85rem;
+      background: #a855f7;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, opacity 0.2s;
+    }
+
+    #scan-btn:hover:not(:disabled) { background: #9333ea; }
+    #scan-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Results */
+    #result-section { display: none; }
+
+    #result-section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: #ccc;
+    }
+
+    #result-box {
+      background: #181818;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      font-family: "SF Mono", "Fira Code", monospace;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      color: #d4d4d4;
+      min-height: 80px;
+    }
+
+    #copy-btn {
+      margin-top: 0.6rem;
+      background: transparent;
+      border: 1px solid #333;
+      color: #aaa;
+      padding: 0.45rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.15s;
+    }
+
+    #copy-btn:hover { border-color: #a855f7; color: #a855f7; }
+
+    .error { color: #f87171; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: #555;
+      font-size: 0.85rem;
+    }
+
+    .coffee-btn {
+      display: inline-block;
+      margin-top: 0.75rem;
+      padding: 0.55rem 1.25rem;
+      background: #FFDD00;
+      color: #000;
+      font-weight: 700;
+      font-size: 0.9rem;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+
+    .coffee-btn:hover { opacity: 0.85; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>MTG Sealed Sheet Scanner</h1>
+  <p>Photograph your registration sheet - get a clean card list instantly.</p>
+</header>
+
+<main>
+  <div class="upload-area" id="drop-zone">
+    <input type="file" id="file-input" accept="image/*" capture="environment" />
+    <div id="placeholder">
+      <div class="upload-icon">📷</div>
+      <p><strong>Tap to upload or take a photo</strong></p>
+      <p>JPG, PNG, WebP · max 10 MB</p>
+    </div>
+    <div id="preview-wrap">
+      <img id="preview" src="" alt="Preview" />
+    </div>
+  </div>
+
+  <div class="toggle-group">
+    <input type="radio" name="column" id="col-played" value="played" checked />
+    <label for="col-played">Played (deck list)</label>
+    <input type="radio" name="column" id="col-total" value="total" />
+    <label for="col-total">Total (all opened)</label>
+  </div>
+
+  <button id="scan-btn" disabled>Scan Sheet</button>
+
+  <div id="result-section">
+    <h2>Card List</h2>
+    <div id="result-box"></div>
+    <button id="copy-btn">Copy to clipboard</button>
+  </div>
+</main>
+
+<footer>
+  <div>Free to use · powered by Claude AI</div>
+  <a class="coffee-btn" href="https://buymeacoffee.com/Busayoo" target="_blank" rel="noopener">
+    ☕ Buy me a coffee
+  </a>
+</footer>
+
+<script>
+  const fileInput = document.getElementById("file-input");
+  const dropZone = document.getElementById("drop-zone");
+  const placeholder = document.getElementById("placeholder");
+  const previewWrap = document.getElementById("preview-wrap");
+  const preview = document.getElementById("preview");
+  const scanBtn = document.getElementById("scan-btn");
+  const resultSection = document.getElementById("result-section");
+  const resultBox = document.getElementById("result-box");
+  const copyBtn = document.getElementById("copy-btn");
+
+  let selectedFile = null;
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("dragover"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    if (e.dataTransfer.files[0]) setFile(e.dataTransfer.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    const url = URL.createObjectURL(file);
+    preview.src = url;
+    placeholder.style.display = "none";
+    previewWrap.style.display = "block";
+    scanBtn.disabled = false;
+    resultSection.style.display = "none";
+  }
+
+  scanBtn.addEventListener("click", async () => {
+    if (!selectedFile) return;
+
+    const column = document.querySelector('input[name="column"]:checked').value;
+    const fd = new FormData();
+    fd.append("image", selectedFile);
+    fd.append("column", column);
+
+    scanBtn.disabled = true;
+    scanBtn.innerHTML = '<span class="spinner"></span>Scanning…';
+    resultSection.style.display = "none";
+
+    try {
+      const res = await fetch("/scan", { method: "POST", body: fd });
+      const data = await res.json();
+
+      resultSection.style.display = "block";
+      if (data.error) {
+        resultBox.innerHTML = `<span class="error">${data.error}</span>`;
+      } else {
+        resultBox.textContent = data.result;
+      }
+    } catch {
+      resultSection.style.display = "block";
+      resultBox.innerHTML = '<span class="error">Network error — please try again.</span>';
+    } finally {
+      scanBtn.disabled = false;
+      scanBtn.textContent = "Scan Sheet";
+    }
+  });
+
+  copyBtn.addEventListener("click", () => {
+    navigator.clipboard.writeText(resultBox.textContent).then(() => {
+      copyBtn.textContent = "Copied!";
+      setTimeout(() => copyBtn.textContent = "Copy to clipboard", 2000);
+    });
+  });
+</script>
+
+</body>
+</html>
