@@ -201,6 +201,21 @@
 
     .hint.show { opacity: 1; }
 
+    #reset-btn {
+      margin-top: 0.5rem;
+      width: 100%;
+      padding: 0.65rem;
+      background: transparent;
+      color: #888;
+      font-size: 0.88rem;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    #reset-btn:hover { color: #ccc; border-color: #555; }
+
     .error { color: #f87171; }
 
     /* Spinner */
@@ -275,6 +290,7 @@
     <button id="copy-btn">Copy to clipboard</button>
     <button id="sealed-btn">Open in SealedDeck.tech →</button>
     <p class="hint" id="hint">Card list copied! Paste it using the import box on SealedDeck.tech.</p>
+    <button id="reset-btn">↩ Scan another sheet</button>
   </div>
 </main>
 
@@ -360,6 +376,21 @@
 
   const sealedBtn = document.getElementById("sealed-btn");
   const hint = document.getElementById("hint");
+
+  document.getElementById("reset-btn").addEventListener("click", () => {
+    selectedFile = null;
+    fileInput.value = "";
+    preview.src = "";
+    placeholder.style.display = "block";
+    previewWrap.style.display = "none";
+    scanBtn.disabled = true;
+    scanBtn.textContent = "Scan Sheet";
+    resultSection.style.display = "none";
+    resultBox.textContent = "";
+    hint.classList.remove("show");
+    document.getElementById("col-played").checked = true;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 
   sealedBtn.addEventListener("click", () => {
     navigator.clipboard.writeText(resultBox.textContent).then(() => {
